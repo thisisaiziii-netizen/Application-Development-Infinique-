@@ -1,0 +1,24 @@
+Infinique LOGIN / ROLE INTEGRATION
+
+1. Keep the folder name Infinique and place it inside C:\xampp\htdocs\.
+2. Import database.sql into phpMyAdmin. The configured database name is infinique_db_v2.
+3. Check config/config.php for DB_HOST, DB_NAME, DB_USER, DB_PASS and BASE_URL.
+4. Open http://localhost/Infinique/.
+5. Visitors who are not signed in are sent to login_register.php.
+6. New public registrations are always assigned role 'customer'.
+7. Customer accounts land on the Infinique storefront (index.php).
+8. Admin accounts land on admin/index.php.
+9. Logout clears the signed-in user and shopping cart and returns to login_register.php.
+
+CREATE / PROMOTE AN ADMIN ACCOUNT
+- First register the account through the website.
+- In phpMyAdmin, select infinique_db_v2 > SQL and run:
+  UPDATE users SET role='admin' WHERE email='your-admin-email@example.com';
+- Sign out and sign back in. The account will open the admin dashboard.
+
+IMPORTANT ROLE NOTE
+- This project uses the role values 'customer' and 'admin'.
+- Do not change the role value to 'user' unless you also change the database ENUM and all role checks.
+- The customer landing page is the existing storefront index.php. A separate user_page.php is not needed.
+- Login/register styling is in assets/css/auth.css. The main storefront/admin styling remains in assets/css/style.css.
+- The old form-switching function was added to the existing assets/js/script.js; its existing data-confirm behavior is preserved.

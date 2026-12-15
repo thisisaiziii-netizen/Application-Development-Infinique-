@@ -1,0 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap');
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: "Poppins", sans-serif; }
+body.auth-page {
+  display: flex; justify-content: center; align-items: center; min-height: 100vh;
+  padding: 24px; background: linear-gradient(to right, #e2e2e2, #c9d6ff); color: #333;
+}
+.auth-container { width: 100%; max-width: 450px; margin: 0 auto; }
+.auth-brand { text-align: center; font-size: 30px; font-weight: 700; letter-spacing: -2px; margin-bottom: 18px; }
+.auth-brand span { color: #7494ec; }
+.form-box {
+  width: 100%; padding: 30px; background: #fff; border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,.1); display: none;
+}
+.form-box.active { display: block; }
+.form-box h2 { font-size: 34px; text-align: center; margin-bottom: 20px; }
+.form-box input {
+  width: 100%; padding: 12px; background: #eee; border-radius: 6px; border: none;
+  outline: none; font-size: 16px; color: #333; margin-bottom: 20px;
+}
+.form-box button {
+  width: 100%; padding: 12px; background: #7494ec; border-radius: 6px; border: none;
+  cursor: pointer; font-size: 16px; color: #fff; font-weight: 500; margin-bottom: 20px; transition: .25s;
+}
+.form-box button:hover { background: #5a7be0; }
+.form-box p { text-align: center; font-size: 14px; }
+.form-box a { color: #7494ec; text-decoration: none; font-weight: 500; }
+.form-box a:hover { text-decoration: underline; }
+.auth-message { padding: 12px; border-radius: 6px; font-size: 14px; text-align: center; margin-bottom: 16px; background: #e5f5e8; }
+.auth-message.warning { background: #f8d7da; color: #a42834; }
+.form-box .auth-note { margin-top: 12px; color: #777; font-size: 12px; }

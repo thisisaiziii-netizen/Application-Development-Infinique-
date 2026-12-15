@@ -1,0 +1,4 @@
+</main></div><script src="<?= BASE_URL ?>/assets/js/script.js"></script><script>
+async function refreshOrderAlerts(){try{const r=await fetch('<?=BASE_URL?>/admin/notifications.php',{cache:'no-store'});if(!r.ok)return;const data=await r.json();const count=document.getElementById('notification-count');if(count)count.textContent=data.unread;const banner=document.getElementById('notification-banner');if(banner)banner.hidden=!data.unread;const n=document.getElementById('notification-banner-count');if(n)n.textContent=data.unread;}catch(e){/* retain last count */}}
+setInterval(refreshOrderAlerts,15000);
+</script></body></html>

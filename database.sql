@@ -1,0 +1,72 @@
+-- Infinique database. Import this file in phpMyAdmin.
+CREATE DATABASE IF NOT EXISTS infinique_db_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE infinique_db_v2;
+CREATE TABLE IF NOT EXISTS users (id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(100) NOT NULL,email VARCHAR(150) NOT NULL UNIQUE,password VARCHAR(255) NOT NULL,failed_logins INT NOT NULL DEFAULT 0,locked_until DATETIME NULL,loyalty_tier ENUM('Bronze','Silver','Gold') NOT NULL DEFAULT 'Bronze',role ENUM('customer','admin') DEFAULT 'customer',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS products (id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(150) NOT NULL,description TEXT,category VARCHAR(100),subcategory VARCHAR(100) DEFAULT NULL,product_code VARCHAR(60) DEFAULT NULL UNIQUE,price DECIMAL(10,2) NOT NULL,sale_price DECIMAL(10,2) DEFAULT NULL,image VARCHAR(255),stock INT DEFAULT 0,active TINYINT(1) NOT NULL DEFAULT 1,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS product_variants (id INT AUTO_INCREMENT PRIMARY KEY,product_id INT NOT NULL,sku VARCHAR(80) NOT NULL UNIQUE,size_label VARCHAR(30) DEFAULT NULL,colour VARCHAR(60) DEFAULT NULL,material VARCHAR(80) DEFAULT NULL,stock INT NOT NULL DEFAULT 0,reserved INT NOT NULL DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS orders (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,total DECIMAL(10,2) NOT NULL,status VARCHAR(50) DEFAULT 'Awaiting confirmation',currency CHAR(3) NOT NULL DEFAULT 'PKR',exchange_rate DECIMAL(12,4) NULL,quote_json LONGTEXT NOT NULL,delivery_address VARCHAR(500) NOT NULL,contact_phone VARCHAR(60) NOT NULL,public_ref VARCHAR(40) UNIQUE NULL,confirmed_at DATETIME NULL,delivered_at DATETIME NULL,courier VARCHAR(100) NULL,tracking_number VARCHAR(100) NULL,stock_state ENUM('reserved','deducted','released') NOT NULL DEFAULT 'reserved',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS order_items (id INT AUTO_INCREMENT PRIMARY KEY,order_id INT NOT NULL,product_id INT NOT NULL,variant_id INT DEFAULT NULL,quantity INT NOT NULL,price DECIMAL(10,2) NOT NULL,returned_qty INT NOT NULL DEFAULT 0,FOREIGN KEY(order_id) REFERENCES orders(id),FOREIGN KEY(product_id) REFERENCES products(id),FOREIGN KEY(variant_id) REFERENCES product_variants(id)) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS addresses (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,label VARCHAR(80),address_text VARCHAR(500) NOT NULL,country CHAR(2) NOT NULL,FOREIGN KEY(user_id) REFERENCES users(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS wishlist (user_id INT NOT NULL,product_id INT NOT NULL,PRIMARY KEY(user_id,product_id),FOREIGN KEY(user_id) REFERENCES users(id),FOREIGN KEY(product_id) REFERENCES products(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS promotions (id INT AUTO_INCREMENT PRIMARY KEY,code VARCHAR(40) NOT NULL UNIQUE,discount_percent DECIMAL(5,2) NOT NULL,starts_at DATETIME NOT NULL,ends_at DATETIME NOT NULL,usage_limit INT NOT NULL,used_count INT NOT NULL DEFAULT 0,active TINYINT NOT NULL DEFAULT 1) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS stock_movements (id INT AUTO_INCREMENT PRIMARY KEY,variant_id INT NOT NULL,order_id INT NULL,action VARCHAR(30) NOT NULL,quantity INT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(variant_id) REFERENCES product_variants(id),FOREIGN KEY(order_id) REFERENCES orders(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS order_status_history (id INT AUTO_INCREMENT PRIMARY KEY,order_id INT NOT NULL,actor_id INT NOT NULL,from_status VARCHAR(50),to_status VARCHAR(50) NOT NULL,note VARCHAR(500),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(order_id) REFERENCES orders(id),FOREIGN KEY(actor_id) REFERENCES users(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS payments (id INT AUTO_INCREMENT PRIMARY KEY,order_id INT NOT NULL UNIQUE,method VARCHAR(20) NOT NULL,status VARCHAR(30) NOT NULL,amount DECIMAL(10,2) NOT NULL,currency CHAR(3) NOT NULL,FOREIGN KEY(order_id) REFERENCES orders(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS returns (id INT AUTO_INCREMENT PRIMARY KEY,order_item_id INT NOT NULL,user_id INT NOT NULL,quantity INT NOT NULL,reason VARCHAR(500) NOT NULL,status VARCHAR(30) NOT NULL DEFAULT 'Requested',inspection_note VARCHAR(500),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(order_item_id) REFERENCES order_items(id),FOREIGN KEY(user_id) REFERENCES users(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS confirmation_logs (id INT AUTO_INCREMENT PRIMARY KEY,order_id INT NOT NULL,actor_id INT NOT NULL,channel VARCHAR(20) NOT NULL,outcome VARCHAR(40) NOT NULL,note VARCHAR(500),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(order_id) REFERENCES orders(id),FOREIGN KEY(actor_id) REFERENCES users(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS notifications (id INT AUTO_INCREMENT PRIMARY KEY,order_id INT NOT NULL,message VARCHAR(255) NOT NULL,read_at DATETIME NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(order_id) REFERENCES orders(id)) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS diagnostic_logs (id INT AUTO_INCREMENT PRIMARY KEY,event VARCHAR(100) NOT NULL,reference_id VARCHAR(32) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS exchange_rates (id INT AUTO_INCREMENT PRIMARY KEY,rate DECIMAL(12,4) NOT NULL,recorded_at DATETIME NOT NULL) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS saved_carts (user_id INT PRIMARY KEY,cart_json LONGTEXT NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id)) ENGINE=InnoDB;
+INSERT INTO promotions(code,discount_percent,starts_at,ends_at,usage_limit) VALUES ('WELCOME10',10,NOW(),DATE_ADD(NOW(),INTERVAL 90 DAY),100) ON DUPLICATE KEY UPDATE code=VALUES(code);
+INSERT INTO exchange_rates(rate,recorded_at) SELECT 375,NOW() WHERE NOT EXISTS (SELECT 1 FROM exchange_rates);
+
+-- Catalogue seed data: PKR prices, neutral Infinique styling.
+INSERT IGNORE INTO products(name,description,category,subcategory,product_code,price,image,stock,active) VALUES
+('Sculpted Block Heels','Elegant block heels for occasions and evening wear.','Shoes','Heels','INF-SHO-001',14500,'products/sculpted-block-heels.jpg',12,1),
+('Classic Leather Flats','Minimal leather flats designed for everyday polish.','Shoes','Flats','INF-SHO-002',9800,'products/classic-leather-flats.jpg',10,1),
+('Strappy Summer Sandals','Lightweight sandals with refined straps.','Shoes','Sandals','INF-SHO-003',8500,'products/strappy-summer-sandals.jpg',8,1),
+('Courtline Sneakers','Clean low-profile sneakers for daily wear.','Shoes','Sneakers','INF-SHO-004',12500,'products/courtline-sneakers.jpg',15,1),
+('Chelsea Ankle Boots','Timeless ankle boots with a versatile silhouette.','Shoes','Boots','INF-SHO-005',18900,'products/chelsea-ankle-boots.jpg',7,1),
+('Pearl Bridal Heels','Formal bridal heels with delicate pearl detailing.','Shoes','Bridal/Formal','INF-SHO-006',22000,'products/pearl-bridal-heels.jpg',4,1),
+('The Everyday Tote','Structured tote bag with a spacious interior.','Handbags','Tote','INF-BAG-001',16500,'products/everyday-tote.jpg',9,1),
+('Evening Envelope Clutch','Compact clutch for formal evenings.','Handbags','Clutch','INF-BAG-002',9200,'products/evening-envelope-clutch.jpg',5,1),
+('Soft-Form Shoulder Bag','A softly structured shoulder bag.','Handbags','Shoulder','INF-BAG-003',14800,'products/soft-form-shoulder-bag.jpg',4,1),
+('City Crossbody','Hands-free crossbody bag for everyday essentials.','Handbags','Crossbody','INF-BAG-004',11900,'products/city-crossbody.jpg',6,1),
+('Weekend Mini Backpack','Compact backpack with considered details.','Handbags','Backpack','INF-BAG-005',13900,'products/weekend-mini-backpack.jpg',3,1),
+('Slim Leather Wallet','A compact wallet with organised card slots.','Accessories','Wallets','INF-ACC-001',4800,'products/slim-leather-wallet.jpg',8,1),
+('Classic Leather Belt','A refined belt with an understated buckle.','Accessories','Belts','INF-ACC-002',5200,'products/classic-leather-belt.jpg',12,1),
+('Sculptural Sunglasses','Classic frame sunglasses for a polished finish.','Accessories','Sunglasses','INF-ACC-003',6500,'products/sculptural-sunglasses.jpg',4,1),
+('Soft-Woven Scarf','A lightweight scarf in a versatile neutral tone.','Accessories','Scarves','INF-ACC-004',3900,'products/soft-woven-scarf.jpg',6,1),
+('Minimal Gold-Tone Earrings','Simple jewellery for day-to-evening styling.','Accessories','Jewellery','INF-ACC-005',3500,'products/minimal-gold-earrings.jpg',5,1),
+('Essential Shoe Care Kit','A practical kit to care for your favourite shoes.','Accessories','Shoe care','INF-ACC-006',2800,'products/essential-shoe-care-kit.jpg',9,1);
+-- Variants have individual SKUs, attributes and stock quantities.
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK4-BLK'),'UK 4 / EU 37','Black','Faux leather',4 FROM products WHERE product_code='INF-SHO-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK5-BLK'),'UK 5 / EU 38','Black','Faux leather',5 FROM products WHERE product_code='INF-SHO-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK6-TAN'),'UK 6 / EU 39','Tan','Faux leather',3 FROM products WHERE product_code='INF-SHO-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK4-CRM'),'UK 4 / EU 37','Cream','Leather',6 FROM products WHERE product_code='INF-SHO-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK5-CRM'),'UK 5 / EU 38','Cream','Leather',4 FROM products WHERE product_code='INF-SHO-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK5-TAN'),'UK 5 / EU 38','Tan','Synthetic',5 FROM products WHERE product_code='INF-SHO-003';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK6-BLK'),'UK 6 / EU 39','Black','Synthetic',3 FROM products WHERE product_code='INF-SHO-003';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK5-WHT'),'UK 5 / EU 38','White','Canvas',8 FROM products WHERE product_code='INF-SHO-004';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK6-WHT'),'UK 6 / EU 39','White','Canvas',7 FROM products WHERE product_code='INF-SHO-004';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK5-BRN'),'UK 5 / EU 38','Brown','Leather',3 FROM products WHERE product_code='INF-SHO-005';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-UK6-BRN'),'UK 6 / EU 39','Brown','Leather',2 FROM products WHERE product_code='INF-SHO-005';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-IVORY'),'UK 5 / EU 38','Ivory','Satin',2 FROM products WHERE product_code='INF-SHO-006';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-CRM-PU'),'One size','Cream','Vegan leather',5 FROM products WHERE product_code='INF-BAG-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-TAN-PU'),'One size','Tan','Vegan leather',4 FROM products WHERE product_code='INF-BAG-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BLK-SAT'),'One size','Black','Satin',3 FROM products WHERE product_code='INF-BAG-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BRN-LTH'),'One size','Brown','Leather',4 FROM products WHERE product_code='INF-BAG-003';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BLK-LTH'),'One size','Black','Leather',6 FROM products WHERE product_code='INF-BAG-004';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-OLV-CNV'),'One size','Olive','Canvas',3 FROM products WHERE product_code='INF-BAG-005';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BRN-LTH'),'One size','Brown','Leather',8 FROM products WHERE product_code='INF-ACC-001';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BLK-S'),'S','Black','Leather',4 FROM products WHERE product_code='INF-ACC-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BLK-M'),'M','Black','Leather',5 FROM products WHERE product_code='INF-ACC-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-BLK-L'),'L','Black','Leather',3 FROM products WHERE product_code='INF-ACC-002';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-TORT'),'One size','Tortoiseshell','Acetate',4 FROM products WHERE product_code='INF-ACC-003';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-CRM-COT'),'One size','Cream','Cotton blend',6 FROM products WHERE product_code='INF-ACC-004';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-GLD'),'One size','Gold','Metal',5 FROM products WHERE product_code='INF-ACC-005';
+INSERT IGNORE INTO product_variants(product_id,sku,size_label,colour,material,stock) SELECT id,CONCAT(product_code,'-CARE'),'One size','Neutral','Care kit',9 FROM products WHERE product_code='INF-ACC-006';
+
+UPDATE products p SET stock=(SELECT COALESCE(SUM(v.stock),0) FROM product_variants v WHERE v.product_id=p.id);
